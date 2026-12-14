@@ -1,51 +1,80 @@
-# Home CO₂ Predictor (app.py)
+# Predicting home CO₂ emissions in England from EPC data
 
-A small web app built on our final model. You describe a home, and it shows the predicted CO₂ per year and how much each retrofit upgrade would save.
+LDS7003M group project. A regression analysis of 2025 Energy Performance Certificates, plus a small web app built on the final model: you describe a home, and it shows the predicted CO₂ per year and how much each retrofit upgrade would save.
 
 It uses the Gradient Boosting model trained in `LDS7003M_EPC_CO2_Regression.ipynb` on 2025 EPC certificates for England (test R² 0.91, MAE 0.33 t/yr).
 
-**Live app:** [add your streamlit.app link here]
+**Live app:** [https://epc-co2-app.streamlit.app/]
 
 The app is hosted on Streamlit Community Cloud. If nobody has used it for a while it goes to sleep, so you may need to click the button to wake it up (takes about 30 seconds).
 
 ---
 
-## What you need
-
-These files in the same folder:
+## What's in this repository
 
 ```
 epc-co2-app/
-├── app.py
-├── epc_model.joblib      ← saved by the last cell of the notebook
-├── requirements.txt
+├── LDS7003M_EPC_CO2_Regression.ipynb   ← the full analysis
+├── app.py                               ← the demo app
+├── epc_model.joblib                     ← trained model, saved by the notebook
+├── requirements.txt                     ← packages for the app
 └── README.md
 ```
 
-`epc_model.joblib` is created by this cell at the end of the notebook:
-
-```python
-joblib.dump({'model': final, 'columns': list(X_train.columns), 'defaults': X_train.median()},
-            'epc_model.joblib')
-```
-
-If the file isn't there, run the notebook first (or at least up to that cell).
-
-**Python packages** (listed in `requirements.txt`):
-
-```
-joblib==1.6.0
-numpy==2.5.5
-pandas==3.1.2
-scikit-learn==1.9.1
-streamlit==1.68.0
-```
-
-The versions are pinned on purpose. The model was saved with scikit-learn 1.9.1, and a different version may not load it. Altair, used for the chart, comes with Streamlit.
+The EPC data itself is not included (about 7.8 GB). See below for how to get it.
 
 ---
 
-## How to run it
+## Running the analysis (notebook)
+
+**1. Get the data**
+
+1. Go to https://get-energy-performance-data.communities.gov.uk and download the bulk file of **domestic** certificates for England and Wales (a zip of about 7.8 GB).
+2. Extract only the two files we use into the same folder as the notebook:
+   ```bash
+   unzip domestic-csv.zip certificates-2025.csv certificates-2026.csv
+   ```
+   The address fields in this data are covered by Royal Mail and Ordnance Survey terms. The notebook removes them straight away.
+
+**2. Set up Python**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+pip install matplotlib seaborn shap jupyter ipykernel
+```
+
+**3. Run it**
+
+Open `LDS7003M_EPC_CO2_Regression.ipynb` in VS Code or Jupyter, pick the `.venv` kernel and choose **Run All**. It takes about 10–15 minutes on a laptop.
+
+What it does, in order:
+
+1. Reads the 2025 file in chunks, keeps England only, removes private and leaking columns, takes a 200,000-row sample.
+2. Handles missing values.
+3. Cleans the target (CO₂ ≤ 0 and the top 0.1% removed) and applies a log transform.
+4. EDA: correlations and plots.
+5. Feature engineering (build year, fuel groups, keyword flags, ratings 1–5).
+6. One-hot encoding and an 80/20 train/test split.
+7. Compares Linear Regression, SVR, Random Forest and Gradient Boosting with 5-fold cross-validation.
+8. RFE (top 25 features) and GridSearch tuning.
+9. Final model on the test set, permutation importance.
+10. Bias check by tenure, building age and fuel.
+11. What-if retrofit simulation.
+12. Checks the model on 2026 certificates.
+13. SHAP plots.
+14. Saves `epc_model.joblib` for the app.
+
+---
+
+## Running the app
+
+### What you need
+
+`app.py` and `epc_model.joblib` in the same folder. If `epc_model.joblib` is missing, run the notebook first: its last cell creates it.
+
+### How to start it
 
 1. Open a terminal in the project folder and activate the virtual environment:
    ```bash
@@ -76,7 +105,7 @@ We deployed it on Streamlit Community Cloud (free):
 
 ---
 
-## How to use it
+## Using the app
 
 The page has three columns of inputs. Change anything and the results update straight away.
 
@@ -96,7 +125,7 @@ Underneath you get:
 
 ---
 
-## How it works
+## How the app works
 
 ### 1. Loading the model
 
